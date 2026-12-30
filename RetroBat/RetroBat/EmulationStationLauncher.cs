@@ -97,6 +97,160 @@ namespace RetroBat
             catch (Exception ex) { SimpleLogger.Instance.Warning("Failed to start WiimoteGun: " + ex.Message); }
         }
 
+        // Wiimote4Guns (Aynshe fork of WiimoteGun), installed by the user from GitHub
+        private const string W4GServiceName = "WiimoteGunHelper";
+
+        public static void RunWiimote4Guns(string appFolder)
+        {
+            SimpleLogger.Instance.Info("Running Wiimote4Guns.");
+
+            string w4gPath = FindWiimote4Guns(appFolder);
+            if (w4gPath == null)
+            {
+                SimpleLogger.Instance.Warning("Wiimote4Guns not found: install it from https://github.com/Aynshe/WiimoteGun/releases");
+                return;
+            }
+
+            string w4gExe = Path.Combine(w4gPath, "WiimoteGun.exe");
+            bool alreadyRunning = IsWiimoteGunRunning();
+
+            // Service and .NET 10 already installed: the setup wizard has nothing left to do
+            bool ready = IsWiimote4GunsServiceInstalled() && IsNet10RuntimeInstalled();
+            if (ready && !alreadyRunning)
+                SkipWiimote4GunsWizard(w4gPath);
+
+            try
+            {
+                var w4gStart = new ProcessStartInfo
+                {
+                    FileName = w4gExe,
+                    WorkingDirectory = w4gPath,
+                    UseShellExecute = false
+                };
+
+                Process.Start(w4gStart);
+                SimpleLogger.Instance.Info("Wiimote4Guns started successfully from: " + w4gPath);
+            }
+            catch (Exception ex) { SimpleLogger.Instance.Warning("Failed to start Wiimote4Guns: " + ex.Message); return; }
+
+            // First run: Wiimote4Guns shows its setup wizard (service, .NET 10), do not let ES cover it
+            if (!ready && !alreadyRunning)
+                WaitForWiimote4GunsWindows();
+        }
+
+        // plugins\Wiimote4Guns (setup default for RetroBat), else the user PATH (Wiimote4Guns adds itself to it)
+        private static string FindWiimote4Guns(string appFolder)
+        {
+            var folders = new List<string> { Path.Combine(appFolder, "plugins", "Wiimote4Guns") };
+
+            try
+            {
+                // Read from the registry: the PATH inherited by RetroBat may predate the install
+                using (var env = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Environment"))
+                {
+                    string userPath = env?.GetValue("Path") as string;
+                    if (!string.IsNullOrEmpty(userPath))
+                        folders.AddRange(userPath.Split(';').Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => Environment.ExpandEnvironmentVariables(f.Trim())));
+                }
+            }
+            catch { }
+
+            // The service folder tells Wiimote4Guns apart from the original WiimoteGun
+            foreach (string folder in folders)
+            {
+                try
+                {
+                    if (File.Exists(Path.Combine(folder, "WiimoteGun.exe")) && Directory.Exists(Path.Combine(folder, "WiimoteGun.Service")))
+                        return folder;
+                }
+                catch { }
+            }
+
+            return null;
+        }
+
+        // Skip the setup wizard and the welcome dialog (Wiimote4Guns saves them in settings.cfg)
+        private static void SkipWiimote4GunsWizard(string w4gPath)
+        {
+            string settingsFile = Path.Combine(w4gPath, "settings.cfg");
+            if (!File.Exists(settingsFile))
+                return;
+
+            try
+            {
+                string content = File.ReadAllText(settingsFile);
+                string patched = content
+                    .Replace("<FirstRun>true</FirstRun>", "<FirstRun>false</FirstRun>")
+                    .Replace("<ShowSetupWizard>true</ShowSetupWizard>", "<ShowSetupWizard>false</ShowSetupWizard>");
+
+                if (patched != content)
+                    File.WriteAllText(settingsFile, patched);
+            }
+            catch (Exception ex) { SimpleLogger.Instance.Warning("Failed to update Wiimote4Guns settings.cfg: " + ex.Message); }
+        }
+
+        private static bool IsWiimote4GunsServiceInstalled()
+        {
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + W4GServiceName))
+                    return key != null;
+            }
+            catch { return false; }
+        }
+
+        private static bool IsNet10RuntimeInstalled()
+        {
+            try
+            {
+                string programFiles = Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                string runtimes = Path.Combine(programFiles, "dotnet", "shared", "Microsoft.NETCore.App");
+                return Directory.Exists(runtimes) && Directory.GetDirectories(runtimes, "10.*").Length > 0;
+            }
+            catch { return false; }
+        }
+
+        // WiimoteGun and Wiimote4Guns share the same process name (and single-instance mutex)
+        private static bool IsWiimoteGunRunning()
+        {
+            Process[] procs = Process.GetProcessesByName("WiimoteGun");
+            foreach (var p in procs)
+                p.Dispose();
+
+            return procs.Length > 0;
+        }
+
+        // Wait until no Wiimote4Guns window has been visible for 15 s (the app restarts itself during the wizard), 10 min max
+        private static void WaitForWiimote4GunsWindows()
+        {
+            SimpleLogger.Instance.Info("Waiting for the Wiimote4Guns setup wizard to close.");
+
+            DateTime timeout = DateTime.UtcNow.AddMinutes(10);
+            DateTime lastWindow = DateTime.UtcNow;
+
+            while (DateTime.UtcNow < timeout)
+            {
+                Process[] procs = Process.GetProcessesByName("WiimoteGun");
+                bool hasWindow = false;
+
+                foreach (var p in procs)
+                {
+                    try { hasWindow |= p.MainWindowHandle != IntPtr.Zero; }
+                    catch { }
+                    p.Dispose();
+                }
+
+                if (hasWindow)
+                    lastWindow = DateTime.UtcNow;
+                else if ((DateTime.UtcNow - lastWindow).TotalSeconds > 15)
+                    return;
+
+                Thread.Sleep(500);
+            }
+
+            SimpleLogger.Instance.Warning("Wiimote4Guns wizard still open after 10 minutes, starting EmulationStation.");
+        }
+
         /// <summary>Launches every configured companion app (AppLauncher, AppLauncher2... in retrobat.ini), if any, in parallel with EmulationStation. Fire-and-forget: does not wait for them to exit.</summary>
         public static void RunExternalApps(IEnumerable<string> appLaunchers)
         {

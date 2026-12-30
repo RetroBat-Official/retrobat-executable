@@ -186,9 +186,11 @@ namespace RetroBat
                 SimpleLogger.Instance.Info("Setting up arguments to run EmulationStation.");
                 string elargs = EmulationStationLauncher.BuildArguments(config, esPath, screens);
 
-                // Run wiimoteGun if enabled
-                if (config.WiimoteGun)
+                // Run the Wiimote gun tool if enabled (1 = WiimoteGun, 2 = Wiimote4Guns)
+                if (config.WiimoteGun == 1)
                     EmulationStationLauncher.RunWiimoteGun(esPath);
+                else if (config.WiimoteGun == 2)
+                    EmulationStationLauncher.RunWiimote4Guns(appFolder);
 
                 // Run EmulationStation
                 SimpleLogger.Instance.Info("Preparing to run emulationstation.");

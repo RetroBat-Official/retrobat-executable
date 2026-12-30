@@ -60,7 +60,9 @@ Autostart=0
 ; Set the Start Delay for RetroBat to start automatically at startup (in milliseconds).
 AutoStartDelay=0
 
-; Run WiimoteGun at RetroBat's startup. You can use your wiimote as a gun and navigate through EmulationStation.
+; Run a Wiimote gun tool at RetroBat's startup (0=NO 1=WIIMOTEGUN 2=WIIMOTE4GUNS).
+; WiimoteGun: one Wiimote on a DolphinBar (mode 4), provided with RetroBat.
+; Wiimote4Guns: up to 4 Wiimotes (Bluetooth or DolphinBar mode 4), to install from https://github.com/Aynshe/WiimoteGun/releases (RetroBat folder > plugins\Wiimote4Guns).
 WiimoteGun=0
 
 ; Path to an additional application to launch in parallel with RetroBat (.exe, .bat, .cmd...). Leave empty to disable. Use quotes if the path contains spaces.
@@ -126,9 +128,9 @@ FocusDelay=2000
 ; If files are added when this option is enabled, they will not appear in the gamelists of the frontend. The option must be enabled again to display new entries properly.
 GameListOnly=0
  
-; 0 = run the frontend normally.
-; 1 = run the frontend in kiosk mode.
-; 2 = run the frontend in kid mode.
+; 0 = run the frontend with the mode chosen in EmulationStation interface.
+; 1 = force the frontend in kiosk mode (no possibility to exit kiosk mode).
+; 2 = force the frontend in kid mode (no possibility to exit kid mode).
 InterfaceMode=0
 
 ; Set to which monitor index the frontend will be displayed.
@@ -675,7 +677,7 @@ DrawFramerate=0";
         public bool ResetConfigMode { get; set; }
         public int Autostart { get; set; }
         public int AutoStartDelay { get; set; }
-        public bool WiimoteGun { get; set; }
+        public int WiimoteGun { get; set; }
         public List<string> AppLaunchers { get; set; }
         public bool EnableIntro { get; set; }
         public string FileName { get; set; }

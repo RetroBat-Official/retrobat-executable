@@ -40,7 +40,7 @@ namespace RetroBat
                 ResetConfigMode = GetOptBool(ini, "RetroBat", "ResetConfigMode", false),
                 Autostart = GetOptInt(ini, "RetroBat", "Autostart", 0),
                 AutoStartDelay = GetOptInt(ini, "RetroBat", "AutoStartDelay", 0),
-                WiimoteGun = GetOptBool(ini, "RetroBat", "WiimoteGun", false),
+                WiimoteGun = GetWiimoteGunMode(ini),
                 DisableWindowsInterface = GetOptInt(ini, "RetroBat", "DisableWindowsInterface", 0),
                 AppLaunchers = GetAppLauncherEntries(ini),
                 EnableIntro = GetOptBool(ini, "SplashScreen", "EnableIntro", true),
@@ -101,6 +101,16 @@ namespace RetroBat
         {
             string raw = IniFile.GetOptionValue(ini, section, key, defaultValue.ToString());
             return int.TryParse(raw, out int value) ? value : defaultValue;
+        }
+
+        // 0 = off, 1 = WiimoteGun, 2 = Wiimote4Guns ("true" / "yes" from old ini files = 1)
+        private static int GetWiimoteGunMode(IniFile ini)
+        {
+            string raw = IniFile.GetOptionValue(ini, "RetroBat", "WiimoteGun", "0").Trim().ToLowerInvariant();
+            if (raw == "2")
+                return 2;
+
+            return GetOptBoolean(raw) ? 1 : 0;
         }
 
         private static bool GetOptBoolean(string input)
