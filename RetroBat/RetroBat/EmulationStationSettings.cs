@@ -11,6 +11,22 @@ namespace RetroBat
     {
         private static readonly Random _rand = new Random();
 
+        // Writes to a temp file first : an interrupted save never leaves a truncated file
+        private static void SaveXml(XmlDocument xml, string path)
+        {
+            string tmpPath = path + ".tmp";
+            xml.Save(tmpPath);
+
+            try { File.Replace(tmpPath, path, null); }
+            catch (Exception ex)
+            {
+                // File.Replace is not supported by all drives
+                SimpleLogger.Instance.Warning("Could not replace " + path + ", copying it: " + ex.Message);
+                File.Copy(tmpPath, path, true);
+                File.Delete(tmpPath);
+            }
+        }
+
         public static void WriteLanguage(string esPath, CultureInfo culture)
         {
             string cultureText = culture.Name.ToString().Replace('-', '_');
@@ -50,7 +66,7 @@ namespace RetroBat
                     else
                         SimpleLogger.Instance.Warning("Could not update EmulationStation language.");
                 }
-                xml.Save(esSettingsPath);
+                SaveXml(xml, esSettingsPath);
             }
             catch (Exception ex) { SimpleLogger.Instance.Warning("Could not update EmulationStation language: " + ex.Message); }
         }
@@ -96,7 +112,7 @@ namespace RetroBat
                     else
                         SimpleLogger.Instance.Warning("Could not update EmulationStation renderer.");
                 }
-                xml.Save(esSettingsPath);
+                SaveXml(xml, esSettingsPath);
             }
             catch (Exception ex) { SimpleLogger.Instance.Warning("Could not update EmulationStation renderer: " + ex.Message); }
         }
@@ -147,7 +163,7 @@ namespace RetroBat
                         SimpleLogger.Instance.Warning("Themes directory not found at: " + themesPath);
                 }
                 if (updated)
-                    xml.Save(esSettingsPath);
+                    SaveXml(xml, esSettingsPath);
             }
             catch (Exception ex) { SimpleLogger.Instance.Warning("Could not update EmulationStation theme: " + ex.Message); }
         }
@@ -187,6 +203,19 @@ namespace RetroBat
                 }
                 else
                     SimpleLogger.Instance.Warning($"Template file {sourceFile} does not exist.");
+            }
+
+            // Settings of the systems and games : no template, EmulationStation creates the file when needed
+            string gameSettingsFile = Path.Combine(targetPath, "es_gamesettings.cfg");
+            if (File.Exists(gameSettingsFile))
+            {
+                try
+                {
+                    File.Delete(gameSettingsFile + ".old");
+                    File.Move(gameSettingsFile, gameSettingsFile + ".old");
+                    SimpleLogger.Instance.Info("Reset es_gamesettings.cfg to default.");
+                }
+                catch (Exception ex) { SimpleLogger.Instance.Warning("Could not reset es_gamesettings.cfg: " + ex.Message); }
             }
 
             string rbIniFile = Path.Combine(path, "retrobat.ini");
