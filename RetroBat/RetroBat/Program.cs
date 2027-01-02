@@ -117,6 +117,10 @@ namespace RetroBat
             // DPI Awareness
             DpiAwarenessManager.ApplyOverridesIfNeeded(appFolder);
 
+            // Reset es_settings (before writing the language and renderer in it)
+            if (config.ResetConfigMode)
+                EmulationStationSettings.ResetToDefaults(appFolder);
+
             // Language
             if (config.LanguageDetection)
                 EmulationStationSettings.WriteLanguage(esPath, windowsCulture);
@@ -130,10 +134,6 @@ namespace RetroBat
             // Set RetroBat to start at startup
             AutostartManager.CleanupLegacyShortcut();
             AutostartManager.Apply(config.Autostart, appFolder, "RetroBat.exe");
-
-            // Reset es_settings
-            if (config.ResetConfigMode)
-                EmulationStationSettings.ResetToDefaults(appFolder);
 
             // Run splash video if enabled
             var screens = Screen.AllScreens;
