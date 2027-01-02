@@ -70,6 +70,15 @@ namespace RetroBat
                 }
             }
 
+            string esSettingsPath = Path.Combine(esPath, ".emulationstation", "es_settings.cfg");
+            if (!File.Exists(esSettingsPath))
+            {
+                SimpleLogger.Instance.Warning("es_settings.cfg cannot be found, trying to copy template.");
+
+                try { File.Copy(Path.Combine(templatepathES, "es_settings.cfg"), esSettingsPath, true); }
+                catch (System.Exception ex) { SimpleLogger.Instance.Warning("Failed to copy es_settings.cfg template: " + ex.Message); }
+            }
+
             if (!File.Exists(Path.Combine(esPath, "emulatorLauncher.cfg")))
             {
                 SimpleLogger.Instance.Warning("emulatorLauncher.cfg cannot be found, trying to copy template.");
